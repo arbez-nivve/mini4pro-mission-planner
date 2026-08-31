@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DJI Mini 4 Pro 航线规划器</title>
+    
+    <link rel="stylesheet" href="vendor/leaflet/1.9.4/leaflet.min.css">
+    <link rel="stylesheet" href="vendor/leaflet.draw/1.0.4/leaflet.draw.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+        
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            width: 320px;
+            background: #fff;
+            border-right: 1px solid #e0e0e0;
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            z-index: 1000;
+        }
+        
+        .sidebar-header {
+            padding: 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+        
+        .sidebar-header h1 {
+            font-size: 18px;
+            margin-bottom: 4px;
+        }
+        
+        .sidebar-header p {
+            font-size: 12px;
+            opacity: 0.9;
+        }
+        
+        .loading-info {
+            background: #fff3cd;
+            border-left: 3px solid #ffc107;
+            padding: 12px;
+            font-size: 12px;
+            color: #856404;
+        }
+        
+        .error-info {
+            background: #f8d7da;
+            border-left: 3px solid #dc3545;
+            padding: 12px;
+            font-size: 12px;
+            color: #721c24;
+            display: none;
+        }
+        
+        .panel-section {
+            padding: 16px;
+            border-bottom: 1px solid #f0f0f0;
+        }
+        
+        .panel-section h2 {
+            font-size: 14px;
+            color: #333;
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .form-group {
+            margin-bottom: 12px;
+        }
+        
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 4px;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            transition: border-color 0.2s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+        
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+        
+        .form-row .form-group {
+            flex: 1;
+        }
+        
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-bottom: 8px;
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: #fff;
+        }
+        
+        .btn-primary:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%);
+            color: #fff;
+        }
+        
+        .btn-success:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(17, 153, 142, 0.4);
+        }
+        
+        .btn-secondary {
+            background: #f5f5f5;
+            color: #333;
+        }
+        
+        .btn-secondary:hover {
+            background: #e8e8e8;
+        }
+        
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+        
+        .info-box {
+            background: #f8f9ff;
+            border-left: 3px solid #667eea;
+            padding: 12px;
+            border-radius: 4px;
+            margin-top: 12px;
+            display: none;
+        }
+        
+        .info-box.show {
+            display: block;
+        }
+        
+        .info-box h3 {
+            font-size: 13px;
+            color: #667eea;
+            margin-bottom: 8px;
+        }
+        
+        .info-box p {
+            font-size: 12px;
+            color: #666;
+            margin: 4px 0;
+        }
+        
+        .map-switch {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+        
+        .map-switch button {
+            flex: 1;
+            padding: 8px;
+            border: 1px solid #ddd;
+            background: #fff;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+        
+        .map-switch button.active {
+            background: #667eea;
+            color: #fff;
+            border-color: #667eea;
+        }
+        
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+        
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+        
+        .draw-hint {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.7);
+            color: #fff;
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 13px;
+            z-index: 1000;
+            display: none;
+        }
+        
+        .draw-hint.show {
+            display: block;
+        }
+
+        .warning-stack {
+            position: fixed;
+            top: 28px;
+            left: 50%;
+            width: 70vw;
+            max-width: 1100px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transform: translateX(-50%);
+            pointer-events: none;
+            z-index: 3000;
+        }
+
+        .warning-toast {
+            width: 100%;
+            height: auto;
+            padding: 14px 18px;
+            background: #fde8e8;
+            border: 1px solid #f4b8b8;
+            border-left: 4px solid #dc6262;
+            border-radius: 10px;
+            box-shadow: 0 10px 28px rgba(130, 35, 35, 0.18);
+            color: #7f1d1d;
+            font-size: 14px;
+            line-height: 1.55;
+            opacity: 0;
+            transform: translateY(-24px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+        }
+
+        .warning-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .warning-toast.hide {
+            opacity: 0;
+            transform: translateY(-12px);
+        }
+
+        @media (max-width: 768px) {
+            .warning-stack {
+                top: 16px;
+                width: 90vw;
+                gap: 8px;
+            }
+
+            .warning-toast {
+                padding: 12px 14px;
+                font-size: 13px;
+            }
+
+            .app-container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                height: 58vh;
+                flex: none;
+                border-right: none;
+                border-bottom: 1px solid #e0e0e0;
+            }
+
+            .map-container {
+                width: 100%;
+                height: 42vh;
+                min-height: 280px;
+                flex: none;
+            }
+
+            .form-control {
+                font-size: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="warning-stack" id="warningStack" aria-live="assertive" aria-relevant="additions"></div>
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h1>🚁 无人机航线规划器</h1>
+                <p>DJI Mini 4 Pro 专用</p>
+            </div>
+            
+            <div class="loading-info" id="loadingInfo">
+                ⏳ 正在加载地图资源...
+            </div>
+            <div class="error-info" id="errorInfo">
+                ❌ 加载失败，请检查网络连接后刷新页面
+            </div>
+            
+            <div class="panel-section">
+                <h2>🗺️ 底图选择</h2>
+                <div class="map-switch">
+                    <button class="active" onclick="switchBaseMap('amap')" id="btnAmap">高德地图</button>
+                    <button onclick="switchBaseMap('google-satellite')" id="btnGoogle">卫星地图</button>
+                    <button onclick="switchBaseMap('none')" id="btnNone">无底图</button>
+                </div>
+                <p style="font-size: 11px; color: #999;">💡 提示：离线时可选择“无底图”，再按坐标绘制作业区</p>
+            </div>
+
+            <div class="panel-section">
+                <h2>🧭 奥维坐标转换</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="oviGcjLon">GCJ-02 经度</label>
+                        <input type="number" class="form-control" id="oviGcjLon" min="-180" max="180" step="0.0000001" inputmode="decimal">
+                    </div>
+                    <div class="form-group">
+                        <label for="oviGcjLat">GCJ-02 纬度</label>
+                        <input type="number" class="form-control" id="oviGcjLat" min="-90" max="90" step="0.0000001" inputmode="decimal">
+                    </div>
+                </div>
+                <button class="btn btn-secondary" onclick="convertOviCoordinate()">
+                    🔄 转为 WGS84 并填入西北角
+                </button>
+                <div class="info-box" id="coordinateResult" aria-live="polite">
+                    <h3>📍 WGS84 标准坐标</h3>
+                    <p id="coordinateResultText"></p>
+                </div>
+                <p style="font-size: 11px; color: #999;">奥维开启“GCJ-02坐标”时使用；转换结果会自动填入下方矩形西北角。</p>
+            </div>
+
+            <div class="panel-section">
+                <h2>📐 离线绘制矩形</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="nwLon">西北角经度</label>
+                        <input type="number" class="form-control" id="nwLon" step="0.0000001" inputmode="decimal">
+                    </div>
+                    <div class="form-group">
+                        <label for="nwLat">西北角纬度</label>
+                        <input type="number" class="form-control" id="nwLat" step="0.0000001" inputmode="decimal">
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="rectWidthMeters">东西向长度 (m)</label>
+                        <input type="number" class="form-control" id="rectWidthMeters" min="1" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label for="rectHeightMeters">南北向长度 (m)</label>
+                        <input type="number" class="form-control" id="rectHeightMeters" min="1" step="1">
+                    </div>
+                </div>
+                <button class="btn btn-secondary" onclick="drawRectangleFromInputs()">
+                    📍 按坐标绘制矩形
+                </button>
+                <p style="font-size: 11px; color: #999;">无网络时可直接输入矩形西北角坐标和边长绘制作业区域</p>
+            </div>
+            
+            <div class="panel-section">
+                <h2>🚁 飞行参数</h2>
+                <div class="form-group">
+                    <label for="flightHeight">样地上方飞行高度 (m)</label>
+                    <input type="number" class="form-control" id="flightHeight" value="100" min="10" max="500" step="1">
+                </div>
+                <div class="form-group">
+                    <label for="relativeHeight">样地相对起飞点高度 (m)</label>
+                    <input type="number" class="form-control" id="relativeHeight" value="0" step="1">
+                </div>
+                <p style="font-size: 11px; color: #999;">航点执行高度 = 样地上方飞行高度 + 样地相对起飞点高度</p>
+            </div>
+            
+            <div class="panel-section">
+                <h2>📸 拍照参数</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>航向重叠率 (%)</label>
+                        <input type="number" class="form-control" id="forwardOverlap" value="80" min="50" max="90">
+                    </div>
+                    <div class="form-group">
+                        <label>旁向重叠率 (%)</label>
+                        <input type="number" class="form-control" id="sideOverlap" value="80" min="50" max="90">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="timeInterval">等时间拍照间隔 (s)</label>
+                    <input type="number" class="form-control" id="timeInterval" value="2.0" min="0.5" max="30" step="0.1">
+                </div>
+                <p style="font-size: 11px; color: #999;">固定使用等时间间隔拍照；建议设置为 1.2s 或更长</p>
+            </div>
+            
+            <div class="panel-section">
+                <h2>🧭 航线参数</h2>
+                <div class="form-group">
+                    <label>航向角度 (°)</label>
+                    <input type="number" class="form-control" id="headingAngle" value="90" min="0" max="360">
+                </div>
+            </div>
+            
+            <div class="panel-section">
+                <button class="btn btn-primary" onclick="calculateMission()" id="btnCalculate">
+                    📊 计算航线
+                </button>
+                <button class="btn btn-success" onclick="exportKMZ()" id="exportBtn" disabled>
+                    💾 导出 KMZ
+                </button>
+                <button class="btn btn-secondary" onclick="clearAll()">
+                    🗑️ 清除全部
+                </button>
+                
+                <div class="info-box" id="infoBox">
+                    <h3>📋 任务信息</h3>
+                    <p id="infoHeight"></p>
+                    <p id="infoGap"></p>
+                    <p id="infoWaypoints"></p>
+                    <p id="infoArea"></p>
+                    <p id="infoSpeed"></p>
+                    <p id="infoDuration"></p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="map-container">
+            <div class="draw-hint" id="drawHint">点击地图绘制矩形区域的起点</div>
+            <div id="map"></div>
+        </div>
+    </div>
+    
+    <script src="vendor/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="vendor/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <script src="vendor/jszip/3.10.1/jszip.min.js"></script>
+    <script src="vendor/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <script>
+        let map;
+        let drawControl;
+        let drawnItems;
+        let selectedArea = null;
+        let missionWaypoints = null;
+        let missionLayer = null;
+        let missionSummary = null;
+        let currentBaseMap = 'amap';
+        let isMapInitialized = false;
+        const MAX_FLIGHT_SPEED = 16;
+        const SPEED_WARNING_THRESHOLD = 12;
+        
+        window.onerror = function(msg, url, lineNo, columnNo, error) {
+            console.error('Error: ', msg, url, lineNo, columnNo, error);
+            showError();
+            return false;
+        };
+        
+        function showError() {
+            document.getElementById('loadingInfo').style.display = 'none';
+            document.getElementById('errorInfo').style.display = 'block';
+        }
+        
+        function initMap() {
+            try {
+                console.log('正在初始化地图...');
+                
+                map = L.map('map').setView([40.0, 116.5], 12);
+                
+                initBaseMaps();
+                initDraw();
+                
+                document.getElementById('loadingInfo').style.display = 'none';
+                isMapInitialized = true;
+                console.log('地图初始化完成！');
+                
+            } catch (error) {
+                console.error('地图初始化失败:', error);
+                showError();
+            }
+        }
+        
+        let baseMaps = {};
+        
+        function initBaseMaps() {
+            console.log('正在加载底图...');
+            
+            baseMaps.amap = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+                subdomains: ['1', '2', '3', '4'],
+                maxZoom: 19,
+                attribution: '高德地图'
+            });
+            
+            baseMaps.osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: 'OpenStreetMap'
+            });
+            
+            baseMaps['google-satellite'] = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+                maxZoom: 18,
+                attribution: 'ESRI Satellite'
+            });
+            
+            baseMaps.amap.addTo(map);
+            console.log('高德地图加载完成！');
+        }
+        
+        function switchBaseMap(type) {
+            try {
+                console.log('切换底图:', type);
+                
+                for (let key in baseMaps) {
+                    if (map.hasLayer(baseMaps[key])) {
+                        map.removeLayer(baseMaps[key]);
+                    }
+                }
+                
+                if (baseMaps[type] || type === 'none') {
+                    if (baseMaps[type]) {
+                        baseMaps[type].addTo(map);
+                    }
+                    currentBaseMap = type;
+                    
+                    document.querySelectorAll('.map-switch button').forEach(btn => {
+                        btn.classList.remove('active');
+                    });
+                    
+                    if (type === 'amap') {
+                        document.getElementById('btnAmap').classList.add('active');
+                    } else if (type === 'google-satellite') {
+                        document.getElementById('btnGoogle').classList.add('active');
+                    } else if (type === 'none') {
+                        document.getElementById('btnNone').classList.add('active');
+                    }
+                    
+                    console.log('底图切换完成！');
+                }
+            } catch (error) {
+                console.error('切换底图失败:', error);
+                alert('切换底图失败，请尝试刷新页面');
+            }
+        }
+        
+        function initDraw() {
+            console.log('正在初始化绘制工具...');
+            
+            drawnItems = new L.FeatureGroup();
+            map.addLayer(drawnItems);
+            
+            drawControl = new L.Control.Draw({
+                draw: {
+                    polyline: false,
+                    polygon: false,
+                    circle: false,
+                    circlemarker: false,
+                    marker: false,
+                    rectangle: {
+                        shapeOptions: {
+                            color: '#667eea',
+                            fillColor: '#667eea',
+                            fillOpacity: 0.2,
+                            weight: 2
+                        }
+                    }
+                },
+                edit: {
+                    featureGroup: drawnItems,
+                    remove: true
+                }
+            });
+            
+            map.addControl(drawControl);
+            
+            map.on(L.Draw.Event.CREATED, function (e) {
+                console.log('绘制完成！');
+                drawnItems.clearLayers();
+                drawnItems.addLayer(e.layer);
+                selectedArea = e.layer;
+                updateOfflineRectangleInputs(e.layer);
+                clearMissionPreview();
+            });
+            
+            map.on(L.Draw.Event.EDITED, function (e) {
+                console.log('区域编辑完成！');
+                selectedArea = e.layers.getLayers()[0];
+                updateOfflineRectangleInputs(selectedArea);
+                clearMissionPreview();
+            });
+            
+            map.on(L.Draw.Event.DELETED, function () {
+                console.log('区域已删除！');
+                selectedArea = null;
+                clearOfflineRectangleInputs();
+                clearMissionPreview();
+            });
+            
+            console.log('绘制工具初始化完成！');
+        }
+
+        function setSelectedArea(layer) {
+            drawnItems.clearLayers();
+            drawnItems.addLayer(layer);
+            selectedArea = layer;
+            updateOfflineRectangleInputs(layer);
+            clearMissionPreview();
+        }
+
+        function clearOfflineRectangleInputs() {
+            document.getElementById('nwLon').value = '';
+            document.getElementById('nwLat').value = '';
+            document.getElementById('rectWidthMeters').value = '';
+            document.getElementById('rectHeightMeters').value = '';
+        }
+
+        function updateOfflineRectangleInputs(layer) {
+            if (!layer) {
+                clearOfflineRectangleInputs();
+                return;
+            }
+
+            const bounds = layer.getBounds();
+            const north = bounds.getNorth();
+            const west = bounds.getWest();
+            const east = bounds.getEast();
+            const south = bounds.getSouth();
+            const widthMeters = map.distance([north, west], [north, east]);
+            const heightMeters = map.distance([north, west], [south, west]);
+
+            document.getElementById('nwLon').value = west.toFixed(10);
+            document.getElementById('nwLat').value = north.toFixed(10);
+            document.getElementById('rectWidthMeters').value = widthMeters.toFixed(2);
+            document.getElementById('rectHeightMeters').value = heightMeters.toFixed(2);
+        }
+
+        function isOutsideChina(lat, lon) {
+            return lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271;
+        }
+
+        function transformGcjLatitude(lonOffset, latOffset) {
+            let value = -100 + 2 * lonOffset + 3 * latOffset + 0.2 * latOffset * latOffset;
+            value += 0.1 * lonOffset * latOffset + 0.2 * Math.sqrt(Math.abs(lonOffset));
+            value += (20 * Math.sin(6 * lonOffset * Math.PI) + 20 * Math.sin(2 * lonOffset * Math.PI)) * 2 / 3;
+            value += (20 * Math.sin(latOffset * Math.PI) + 40 * Math.sin(latOffset / 3 * Math.PI)) * 2 / 3;
+            value += (160 * Math.sin(latOffset / 12 * Math.PI) + 320 * Math.sin(latOffset * Math.PI / 30)) * 2 / 3;
+            return value;
+        }
+
+        function transformGcjLongitude(lonOffset, latOffset) {
+            let value = 300 + lonOffset + 2 * latOffset + 0.1 * lonOffset * lonOffset;
+            value += 0.1 * lonOffset * latOffset + 0.1 * Math.sqrt(Math.abs(lonOffset));
+            value += (20 * Math.sin(6 * lonOffset * Math.PI) + 20 * Math.sin(2 * lonOffset * Math.PI)) * 2 / 3;
+            value += (20 * Math.sin(lonOffset * Math.PI) + 40 * Math.sin(lonOffset / 3 * Math.PI)) * 2 / 3;
+            value += (150 * Math.sin(lonOffset / 12 * Math.PI) + 300 * Math.sin(lonOffset / 30 * Math.PI)) * 2 / 3;
+            return value;
+        }
+
+        function wgs84ToGcj02(lat, lon) {
+            if (isOutsideChina(lat, lon)) {
+                return { lat: lat, lon: lon };
+            }
+
+            const semiMajorAxis = 6378245.0;
+            const eccentricitySquared = 0.00669342162296594323;
+            let latOffset = transformGcjLatitude(lon - 105, lat - 35);
+            let lonOffset = transformGcjLongitude(lon - 105, lat - 35);
+            const latitudeRadians = lat / 180 * Math.PI;
+            let magic = Math.sin(latitudeRadians);
+            magic = 1 - eccentricitySquared * magic * magic;
+            const sqrtMagic = Math.sqrt(magic);
+
+            latOffset = latOffset * 180 / ((semiMajorAxis * (1 - eccentricitySquared)) / (magic * sqrtMagic) * Math.PI);
+            lonOffset = lonOffset * 180 / (semiMajorAxis / sqrtMagic * Math.cos(latitudeRadians) * Math.PI);
+
+            return {
+                lat: lat + latOffset,
+                lon: lon + lonOffset
+            };
+        }
+
+        function gcj02ToWgs84(lat, lon) {
+            if (isOutsideChina(lat, lon)) {
+                return { lat: lat, lon: lon, converted: false };
+            }
+
+            let wgsLat = lat;
+            let wgsLon = lon;
+
+            for (let iteration = 0; iteration < 10; iteration++) {
+                const converted = wgs84ToGcj02(wgsLat, wgsLon);
+                const latError = converted.lat - lat;
+                const lonError = converted.lon - lon;
+                wgsLat -= latError;
+                wgsLon -= lonError;
+
+                if (Math.abs(latError) < 1e-7 && Math.abs(lonError) < 1e-7) {
+                    break;
+                }
+            }
+
+            return { lat: wgsLat, lon: wgsLon, converted: true };
+        }
+
+        function convertOviCoordinate() {
+            const gcjLon = parseFloat(document.getElementById('oviGcjLon').value);
+            const gcjLat = parseFloat(document.getElementById('oviGcjLat').value);
+
+            if (Number.isNaN(gcjLon) || Number.isNaN(gcjLat) || gcjLon < -180 || gcjLon > 180 || gcjLat < -90 || gcjLat > 90) {
+                alert('请输入有效的 GCJ-02 经纬度。');
+                return;
+            }
+
+            const wgs84 = gcj02ToWgs84(gcjLat, gcjLon);
+            const wgsLonText = wgs84.lon.toFixed(10);
+            const wgsLatText = wgs84.lat.toFixed(10);
+            document.getElementById('nwLon').value = wgsLonText;
+            document.getElementById('nwLat').value = wgsLatText;
+
+            const prefix = wgs84.converted ? '转换完成' : '坐标位于中国大陆范围外，无需偏移转换';
+            document.getElementById('coordinateResultText').textContent =
+                prefix + '：经度 ' + wgsLonText + '，纬度 ' + wgsLatText +
+                '。请继续填写矩形边长；如需核对位置，请切换到卫星地图，避免高德底图的 GCJ-02 视觉偏移。';
+            document.getElementById('coordinateResult').classList.add('show');
+        }
+        
+        function calculatePhotoGaps(height, forwardOverlap, sideOverlap) {
+            const refData = [
+                { h: 100, fo: 0.8, so: 0.8, fg: 12.67, sg: 28.83 },
+                { h: 120, fo: 0.8, so: 0.8, fg: 15.20, sg: 34.60 },
+                { h: 120, fo: 0.7, so: 0.8, fg: 22.80, sg: 34.60 }
+            ];
+            
+            const ref = refData.reduce((a, b) => 
+                Math.abs(b.h - height) < Math.abs(a.h - height) ? b : a
+            );
+            
+            const hRatio = height / ref.h;
+            
+            let foCorrection = 1;
+            let soCorrection = 1;
+            
+            if (forwardOverlap < 100) {
+                foCorrection = (1 - ref.fo) / (1 - forwardOverlap / 100);
+            }
+            if (sideOverlap < 100) {
+                soCorrection = (1 - ref.so) / (1 - sideOverlap / 100);
+            }
+            
+            return {
+                forwardGap: ref.fg * hRatio * foCorrection,
+                sideGap: ref.sg * hRatio * soCorrection
+            };
+        }
+        
+        function calculateOffset(lat, lon, dx, dy) {
+            const R = 6378137;
+            const dLat = dy / R;
+            const dLon = dx / (R * Math.cos(Math.PI * lat / 180));
+            
+            return {
+                lat: lat + dLat * 180 / Math.PI,
+                lon: lon + dLon * 180 / Math.PI
+            };
+        }
+
+        function drawRectangleFromInputs() {
+            try {
+                const nwLat = parseFloat(document.getElementById('nwLat').value);
+                const nwLon = parseFloat(document.getElementById('nwLon').value);
+                const widthMeters = parseFloat(document.getElementById('rectWidthMeters').value);
+                const heightMeters = parseFloat(document.getElementById('rectHeightMeters').value);
+
+                if (Number.isNaN(nwLat) || Number.isNaN(nwLon) || Number.isNaN(widthMeters) || Number.isNaN(heightMeters)) {
+                    alert('请输入有效的西北角坐标和矩形边长。');
+                    return;
+                }
+
+                if (widthMeters <= 0 || heightMeters <= 0) {
+                    alert('矩形边长必须大于 0。');
+                    return;
+                }
+
+                const northWest = { lat: nwLat, lon: nwLon };
+                const northEast = calculateOffset(nwLat, nwLon, widthMeters, 0);
+                const southWest = calculateOffset(nwLat, nwLon, 0, -heightMeters);
+                const southEast = calculateOffset(nwLat, nwLon, widthMeters, -heightMeters);
+
+                const bounds = L.latLngBounds(
+                    [southWest.lat, southWest.lon],
+                    [northEast.lat, northEast.lon]
+                );
+
+                const rectangle = L.rectangle(bounds, {
+                    color: '#667eea',
+                    fillColor: '#667eea',
+                    fillOpacity: 0.2,
+                    weight: 2
+                });
+
+                setSelectedArea(rectangle);
+
+                map.fitBounds(bounds, { padding: [50, 50] });
+                console.log('按坐标绘制矩形完成:', {
+                    northWest: northWest,
+                    northEast: northEast,
+                    southWest: southWest,
+                    southEast: southEast,
+                    widthMeters: widthMeters,
+                    heightMeters: heightMeters
+                });
+            } catch (error) {
+                console.error('按坐标绘制矩形失败:', error);
+                alert('按坐标绘制矩形失败: ' + error.message);
+            }
+        }
+
+        function calculateRouteLength(waypoints) {
+            let totalLength = 0;
+            for (let i = 1; i < waypoints.length; i++) {
+                totalLength += map.distance(
+                    [waypoints[i - 1].lat, waypoints[i - 1].lon],
+                    [waypoints[i].lat, waypoints[i].lon]
+                );
+            }
+            return totalLength;
+        }
+
+        function formatDuration(totalSeconds) {
+            const safeSeconds = Math.max(0, Math.round(totalSeconds));
+            const minutes = Math.floor(safeSeconds / 60);
+            const seconds = safeSeconds % 60;
+            return String(minutes).padStart(2, '0') + ':' + String(seconds).padStart(2, '0');
+        }
+
+        function clipScanLineToRectangle(halfWidth, halfHeight, direction, normal, crossOffset) {
+            let minT = -Infinity;
+            let maxT = Infinity;
+            const axes = [
+                {
+                    origin: normal.x * crossOffset,
+                    direction: direction.x,
+                    min: -halfWidth,
+                    max: halfWidth
+                },
+                {
+                    origin: normal.y * crossOffset,
+                    direction: direction.y,
+                    min: -halfHeight,
+                    max: halfHeight
+                }
+            ];
+
+            for (const axis of axes) {
+                if (Math.abs(axis.direction) < 1e-12) {
+                    if (axis.origin < axis.min || axis.origin > axis.max) {
+                        return null;
+                    }
+                    continue;
+                }
+
+                const firstT = (axis.min - axis.origin) / axis.direction;
+                const secondT = (axis.max - axis.origin) / axis.direction;
+                const axisMinT = Math.min(firstT, secondT);
+                const axisMaxT = Math.max(firstT, secondT);
+                minT = Math.max(minT, axisMinT);
+                maxT = Math.min(maxT, axisMaxT);
+
+                if (minT > maxT) {
+                    return null;
+                }
+            }
+
+            return { minT: minT, maxT: maxT };
+        }
+
+        function generateCoverageWaypoints(centerLat, centerLon, width, height, waypointHeight, forwardGap, sideGap, headingAngle) {
+            const halfWidth = width / 2;
+            const halfHeight = height / 2;
+            const headingRadians = headingAngle * Math.PI / 180;
+            const direction = {
+                x: Math.cos(headingRadians),
+                y: Math.sin(headingRadians)
+            };
+            const normal = {
+                x: -direction.y,
+                y: direction.x
+            };
+            const corners = [
+                { x: -halfWidth, y: -halfHeight },
+                { x: -halfWidth, y: halfHeight },
+                { x: halfWidth, y: -halfHeight },
+                { x: halfWidth, y: halfHeight }
+            ];
+            const crossProjections = corners.map(point => point.x * normal.x + point.y * normal.y);
+            const minCross = Math.min(...crossProjections);
+            const maxCross = Math.max(...crossProjections);
+            const crossSpan = maxCross - minCross;
+            const lineCount = Math.max(1, Math.ceil(crossSpan / sideGap));
+            const lineSpacing = crossSpan / lineCount;
+            const waypoints = [];
+
+            for (let lineIndex = 0; lineIndex < lineCount; lineIndex++) {
+                const crossOffset = minCross + (lineIndex + 0.5) * lineSpacing;
+                const clippedLine = clipScanLineToRectangle(
+                    halfWidth,
+                    halfHeight,
+                    direction,
+                    normal,
+                    crossOffset
+                );
+
+                if (!clippedLine) {
+                    continue;
+                }
+
+                const segmentLength = clippedLine.maxT - clippedLine.minT;
+                const forwardIntervalCount = Math.max(1, Math.ceil(segmentLength / forwardGap));
+
+                for (let pointIndex = 0; pointIndex <= forwardIntervalCount; pointIndex++) {
+                    const ratio = pointIndex / forwardIntervalCount;
+                    const lineT = lineIndex % 2 === 0
+                        ? clippedLine.minT + segmentLength * ratio
+                        : clippedLine.maxT - segmentLength * ratio;
+                    const eastOffset = direction.x * lineT + normal.x * crossOffset;
+                    const northOffset = direction.y * lineT + normal.y * crossOffset;
+                    const coordinate = calculateOffset(centerLat, centerLon, eastOffset, northOffset);
+
+                    waypoints.push({
+                        lat: coordinate.lat,
+                        lon: coordinate.lon,
+                        alt: waypointHeight,
+                        lineIndex: lineIndex
+                    });
+                }
+            }
+
+            return {
+                waypoints: waypoints,
+                lineCount: lineCount,
+                lineSpacing: lineSpacing
+            };
+        }
+
+        function showWarningToast(message) {
+            const warningStack = document.getElementById('warningStack');
+            const toast = document.createElement('div');
+            toast.className = 'warning-toast';
+            toast.setAttribute('role', 'alert');
+            toast.textContent = message;
+            warningStack.prepend(toast);
+
+            requestAnimationFrame(function() {
+                toast.classList.add('show');
+            });
+
+            setTimeout(function() {
+                toast.classList.remove('show');
+                toast.classList.add('hide');
+                setTimeout(function() {
+                    toast.remove();
+                }, 300);
+            }, 5000);
+        }
+
+        function showWarningSequence(warnings) {
+            warnings.forEach(function(message, index) {
+                setTimeout(function() {
+                    showWarningToast(message);
+                }, index * 250);
+            });
+        }
+
+        function getSafetyWarnings(globalSpeed, waypointHeight, timeInterval) {
+            const warnings = [];
+
+            if (globalSpeed > SPEED_WARNING_THRESHOLD) {
+                warnings.push('飞行速度较快，请注意飞行安全。');
+            }
+            if (waypointHeight > 120) {
+                warnings.push('飞行高度超过120m，请留意当地政策法规。');
+            }
+            if (timeInterval < 1) {
+                warnings.push('拍摄时间较短，可能无法按时完成拍摄。');
+            }
+
+            return warnings;
+        }
+        
+        function calculateMission() {
+            console.log('开始计算航线...');
+            
+            if (!selectedArea) {
+                alert('请先在地图上绘制一个矩形区域！');
+                return;
+            }
+            
+            try {
+                const flightHeight = parseFloat(document.getElementById('flightHeight').value);
+                const siteRelativeHeight = parseFloat(document.getElementById('relativeHeight').value);
+                const forwardOverlap = parseFloat(document.getElementById('forwardOverlap').value);
+                const sideOverlap = parseFloat(document.getElementById('sideOverlap').value);
+                const headingAngle = parseFloat(document.getElementById('headingAngle').value);
+                const timeInterval = parseFloat(document.getElementById('timeInterval').value);
+
+                if ([flightHeight, siteRelativeHeight, forwardOverlap, sideOverlap, headingAngle, timeInterval].some(Number.isNaN)) {
+                    alert('请检查飞行参数，所有输入都必须是有效数字。');
+                    return;
+                }
+
+                if (timeInterval <= 0) {
+                    alert('等时间拍照间隔必须大于 0 秒。');
+                    return;
+                }
+
+                const waypointHeight = flightHeight + siteRelativeHeight;
+                if (waypointHeight <= 0) {
+                    alert('样地上方飞行高度与样地相对起飞点高度之和必须大于 0 米。');
+                    return;
+                }
+                
+                console.log('参数:', {
+                    flightHeight,
+                    siteRelativeHeight,
+                    waypointHeight,
+                    forwardOverlap,
+                    sideOverlap,
+                    headingAngle,
+                    timeInterval
+                });
+                
+                const gaps = calculatePhotoGaps(flightHeight, forwardOverlap, sideOverlap);
+                console.log('拍照间隔:', gaps);
+                
+                const bounds = selectedArea.getBounds();
+                const west = bounds.getWest();
+                const east = bounds.getEast();
+                const south = bounds.getSouth();
+                const north = bounds.getNorth();
+                
+                const centerLat = (north + south) / 2;
+                const centerLon = (east + west) / 2;
+                
+                const distEW = map.distance([centerLat, west], [centerLat, east]);
+                const distNS = map.distance([south, centerLon], [north, centerLon]);
+                
+                console.log('区域尺寸:', { width: distEW, height: distNS });
+
+                const coverage = generateCoverageWaypoints(
+                    centerLat,
+                    centerLon,
+                    distEW,
+                    distNS,
+                    waypointHeight,
+                    gaps.forwardGap,
+                    gaps.sideGap,
+                    headingAngle
+                );
+                missionWaypoints = coverage.waypoints;
+                console.log('航线计算:', {
+                    lineCount: coverage.lineCount,
+                    lineSpacing: coverage.lineSpacing,
+                    waypointCount: missionWaypoints.length
+                });
+
+                const routeLength = calculateRouteLength(missionWaypoints);
+                const requestedSpeed = gaps.forwardGap / timeInterval;
+                const globalSpeed = Math.min(requestedSpeed, MAX_FLIGHT_SPEED);
+                const effectivePhotoInterval = gaps.forwardGap / globalSpeed;
+                const estimatedDurationSeconds = globalSpeed > 0 ? routeLength / globalSpeed : 0;
+                missionSummary = {
+                    routeLength: routeLength,
+                    globalSpeed: globalSpeed,
+                    requestedSpeed: requestedSpeed,
+                    effectivePhotoInterval: effectivePhotoInterval,
+                    estimatedDurationSeconds: estimatedDurationSeconds,
+                    flightHeight: flightHeight,
+                    siteRelativeHeight: siteRelativeHeight,
+                    waypointHeight: waypointHeight,
+                    lineCount: coverage.lineCount,
+                    lineSpacing: coverage.lineSpacing
+                };
+                
+                drawMissionPreview();
+                updateInfoBox(gaps, missionWaypoints, distEW * distNS, missionSummary);
+                
+                document.getElementById('exportBtn').disabled = false;
+
+                const warnings = getSafetyWarnings(globalSpeed, waypointHeight, timeInterval);
+                if (warnings.length > 0) {
+                    showWarningSequence(warnings);
+                }
+                console.log('航线计算完成！');
+                
+            } catch (error) {
+                console.error('航线计算失败:', error);
+                alert('航线计算失败: ' + error.message);
+            }
+        }
+        
+        function drawMissionPreview() {
+            // 只清除之前的图层，不要清除 missionWaypoints
+            if (missionLayer) {
+                map.removeLayer(missionLayer);
+                missionLayer = null;
+            }
+            
+            if (!missionWaypoints || missionWaypoints.length === 0) {
+                return;
+            }
+            
+            missionLayer = new L.FeatureGroup();
+            
+            const polyline = L.polyline(
+                missionWaypoints.map(wp => [wp.lat, wp.lon]),
+                { color: '#ff6b6b', weight: 2, dashArray: '5, 10' }
+            );
+            missionLayer.addLayer(polyline);
+            
+            missionWaypoints.forEach((wp, index) => {
+                const isFirst = index === 0;
+                const isLast = index === missionWaypoints.length - 1;
+                const marker = L.circleMarker([wp.lat, wp.lon], {
+                    radius: isFirst ? 8 : (isLast ? 7 : 5),
+                    fillColor: isFirst ? '#10b981' : (isLast ? '#f59e0b' : '#ff6b6b'),
+                    color: '#fff',
+                    weight: 2,
+                    fillOpacity: 1
+                });
+                marker.bindPopup('航点 ' + (index + 1) + '<br>相对起飞点执行高度: ' + wp.alt + 'm');
+                missionLayer.addLayer(marker);
+            });
+            
+            missionLayer.addTo(map);
+            
+            const bounds = L.latLngBounds(missionWaypoints.map(wp => [wp.lat, wp.lon]));
+            map.fitBounds(bounds, { padding: [50, 50] });
+        }
+        
+        function clearMissionPreview() {
+            if (missionLayer) {
+                map.removeLayer(missionLayer);
+                missionLayer = null;
+            }
+            missionWaypoints = null;
+            missionSummary = null;
+            document.getElementById('exportBtn').disabled = true;
+            document.getElementById('infoBox').classList.remove('show');
+        }
+        
+        function updateInfoBox(gaps, waypoints, area, summary) {
+            document.getElementById('infoHeight').innerHTML =
+                '🚁 样地上方飞行高度: <strong>' + summary.flightHeight.toFixed(2) + 'm</strong> | ' +
+                '样地相对起飞点: <strong>' + summary.siteRelativeHeight.toFixed(2) + 'm</strong> | ' +
+                '航点执行高度: <strong>' + summary.waypointHeight.toFixed(2) + 'm</strong>';
+            document.getElementById('infoGap').innerHTML = 
+                '📐 航向间隔: <strong>' + gaps.forwardGap.toFixed(2) + 'm</strong> | 旁向间隔: <strong>' + gaps.sideGap.toFixed(2) + 'm</strong>';
+            document.getElementById('infoWaypoints').innerHTML = 
+                '📍 航点数量: <strong>' + waypoints.length + '</strong> | 扫描线: <strong>' + summary.lineCount + '</strong>';
+            document.getElementById('infoArea').innerHTML = 
+                '📏 作业面积: <strong>' + (area / 10000).toFixed(2) + ' 公顷</strong>';
+            const speedLimitText = summary.requestedSpeed > MAX_FLIGHT_SPEED
+                ? '（理论 ' + summary.requestedSpeed.toFixed(2) + ' m/s，已限速）'
+                : '';
+            document.getElementById('infoSpeed').innerHTML =
+                '🚀 飞行速度: <strong>' + summary.globalSpeed.toFixed(2) + ' m/s</strong>' + speedLimitText +
+                ' | 航线长度: <strong>' + summary.routeLength.toFixed(2) + ' m</strong>';
+            document.getElementById('infoDuration').innerHTML =
+                '⏱️ 项目预计耗时: <strong>' + formatDuration(summary.estimatedDurationSeconds) + '</strong> | ' +
+                '实际等时间间隔: <strong>' + summary.effectivePhotoInterval.toFixed(2) + 's</strong>';
+            document.getElementById('infoBox').classList.add('show');
+        }
+        
+        function generateMissionConfigKML(globalSpeed) {
+            let kml = '';
+            kml += '    <wpml:missionConfig>\n';
+            kml += '      <wpml:flyToWaylineMode>safely</wpml:flyToWaylineMode>\n';
+            kml += '      <wpml:finishAction>goHome</wpml:finishAction>\n';
+            kml += '      <wpml:exitOnRCLost>goContinue</wpml:exitOnRCLost>\n';
+            kml += '      <wpml:takeOffSecurityHeight>100.0</wpml:takeOffSecurityHeight>\n';
+            kml += '      <wpml:globalTransitionalSpeed>' + globalSpeed.toFixed(6) + '</wpml:globalTransitionalSpeed>\n';
+            kml += '      <wpml:droneInfo>\n';
+            kml += '        <wpml:droneEnumValue>68</wpml:droneEnumValue>\n';
+            kml += '        <wpml:droneSubEnumValue>0</wpml:droneSubEnumValue>\n';
+            kml += '      </wpml:droneInfo>\n';
+            kml += '    </wpml:missionConfig>\n';
+            return kml;
+        }
+
+        function generateTemplatePlacemarkKML(wp, index) {
+            let kml = '';
+            kml += '      <Placemark>\n';
+            kml += '        <Point>\n';
+            kml += '          <coordinates>' + wp.lon + ',' + wp.lat + '</coordinates>\n';
+            kml += '        </Point>\n';
+            kml += '        <wpml:index>' + index + '</wpml:index>\n';
+            kml += '        <wpml:useGlobalHeight>0</wpml:useGlobalHeight>\n';
+            kml += '        <wpml:ellipsoidHeight>' + wp.alt + '</wpml:ellipsoidHeight>\n';
+            kml += '        <wpml:height>' + wp.alt + '</wpml:height>\n';
+            kml += '        <wpml:useGlobalSpeed>1</wpml:useGlobalSpeed>\n';
+            kml += '        <wpml:useGlobalTurnParam>0</wpml:useGlobalTurnParam>\n';
+            kml += '        <wpml:waypointTurnParam>\n';
+            kml += '          <wpml:waypointTurnMode>toPointAndPassWithContinuityCurvature</wpml:waypointTurnMode>\n';
+            if (index === 0) {
+                kml += '          <wpml:waypointTurnMode>toPointAndStopWithContinuityCurvature</wpml:waypointTurnMode>\n';
+            }
+            kml += '          <wpml:waypointTurnDampingDist>0.0</wpml:waypointTurnDampingDist>\n';
+            kml += '        </wpml:waypointTurnParam>\n';
+            kml += '        <wpml:useStraightLine>0</wpml:useStraightLine>\n';
+            kml += '        <wpml:useGlobalHeadingParam>0</wpml:useGlobalHeadingParam>\n';
+            kml += '        <wpml:waypointHeadingParam>\n';
+            kml += '          <wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode>\n';
+            kml += '          <wpml:waypointHeadingAngle>90.0</wpml:waypointHeadingAngle>\n';
+            kml += '        </wpml:waypointHeadingParam>\n';
+            kml += '        <wpml:gimbalPitchAngle>-90.0</wpml:gimbalPitchAngle>\n';
+            kml += '        <wpml:actionGroup>\n';
+            kml += '          <wpml:actionGroupId>' + index + '</wpml:actionGroupId>\n';
+            kml += '          <wpml:actionGroupStartIndex>' + index + '</wpml:actionGroupStartIndex>\n';
+            kml += '          <wpml:actionGroupEndIndex>' + index + '</wpml:actionGroupEndIndex>\n';
+            kml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
+            kml += '          <wpml:actionTrigger>\n';
+            kml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
+            kml += '            <wpml:actionTriggerParam>-90.0</wpml:actionTriggerParam>\n';
+            kml += '          </wpml:actionTrigger>\n';
+            kml += '          <wpml:action>\n';
+            kml += '            <wpml:actionId>0</wpml:actionId>\n';
+            kml += '            <wpml:actionActuatorFunc>gimbalRotate</wpml:actionActuatorFunc>\n';
+            kml += '            <wpml:actionActuatorFuncParam>\n';
+            kml += '              <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+            kml += '              <wpml:gimbalHeadingYawBase>aircraft</wpml:gimbalHeadingYawBase>\n';
+            kml += '              <wpml:gimbalRotateMode>absoluteAngle</wpml:gimbalRotateMode>\n';
+            kml += '              <wpml:gimbalPitchRotateEnable>1</wpml:gimbalPitchRotateEnable>\n';
+            kml += '              <wpml:gimbalPitchRotateAngle>-90</wpml:gimbalPitchRotateAngle>\n';
+            kml += '              <wpml:gimbalRollRotateEnable>0</wpml:gimbalRollRotateEnable>\n';
+            kml += '              <wpml:gimbalRollRotateAngle>0</wpml:gimbalRollRotateAngle>\n';
+            kml += '              <wpml:gimbalYawRotateEnable>0</wpml:gimbalYawRotateEnable>\n';
+            kml += '              <wpml:gimbalYawRotateAngle>0</wpml:gimbalYawRotateAngle>\n';
+            kml += '              <wpml:gimbalRotateTimeEnable>0</wpml:gimbalRotateTimeEnable>\n';
+            kml += '              <wpml:gimbalRotateTime>0</wpml:gimbalRotateTime>\n';
+            kml += '            </wpml:actionActuatorFuncParam>\n';
+            kml += '          </wpml:action>\n';
+            kml += '          <wpml:action>\n';
+            kml += '            <wpml:actionId>1</wpml:actionId>\n';
+            kml += '            <wpml:actionActuatorFunc>takePhoto</wpml:actionActuatorFunc>\n';
+            kml += '            <wpml:actionActuatorFuncParam>\n';
+            kml += '              <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+            kml += '              <wpml:fileSuffix>Rainbow</wpml:fileSuffix>\n';
+            kml += '            </wpml:actionActuatorFuncParam>\n';
+            kml += '          </wpml:action>\n';
+            kml += '        </wpml:actionGroup>\n';
+            kml += '      </Placemark>\n';
+            return kml;
+        }
+
+        function generateWaylinePlacemarkKML(wp, index, globalSpeed) {
+            let kml = '';
+            kml += '      <Placemark>\n';
+            kml += '        <Point>\n';
+            kml += '          <coordinates>' + wp.lon + ',' + wp.lat + '</coordinates>\n';
+            kml += '        </Point>\n';
+            kml += '        <wpml:index>' + index + '</wpml:index>\n';
+            kml += '        <wpml:executeHeight>' + wp.alt + '</wpml:executeHeight>\n';
+            kml += '        <wpml:waypointSpeed>' + globalSpeed.toFixed(6) + '</wpml:waypointSpeed>\n';
+            kml += '        <wpml:waypointHeadingParam>\n';
+            kml += '          <wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode>\n';
+            kml += '          <wpml:waypointHeadingAngleEnable>0</wpml:waypointHeadingAngleEnable>\n';
+            kml += '          <wpml:waypointHeadingPathMode>followBadArc</wpml:waypointHeadingPathMode>\n';
+            kml += '        </wpml:waypointHeadingParam>\n';
+            kml += '        <wpml:waypointTurnParam>\n';
+            kml += '          <wpml:waypointTurnMode>toPointAndPassWithContinuityCurvature</wpml:waypointTurnMode>\n';
+            if (index === 0) {
+                kml += '          <wpml:waypointTurnMode>toPointAndStopWithContinuityCurvature</wpml:waypointTurnMode>\n';
+            }
+            kml += '          <wpml:waypointTurnDampingDist>0.0</wpml:waypointTurnDampingDist>\n';
+            kml += '        </wpml:waypointTurnParam>\n';
+            kml += '        <wpml:useStraightLine>0</wpml:useStraightLine>\n';
+            kml += '        <wpml:actionGroup>\n';
+            kml += '          <wpml:actionGroupId>' + index + '</wpml:actionGroupId>\n';
+            kml += '          <wpml:actionGroupStartIndex>' + index + '</wpml:actionGroupStartIndex>\n';
+            kml += '          <wpml:actionGroupEndIndex>' + index + '</wpml:actionGroupEndIndex>\n';
+            kml += '          <wpml:actionGroupMode>sequence</wpml:actionGroupMode>\n';
+            kml += '          <wpml:actionTrigger>\n';
+            kml += '            <wpml:actionTriggerType>reachPoint</wpml:actionTriggerType>\n';
+            kml += '            <wpml:actionTriggerParam>-90.0</wpml:actionTriggerParam>\n';
+            kml += '          </wpml:actionTrigger>\n';
+            kml += '          <wpml:action>\n';
+            kml += '            <wpml:actionId>0</wpml:actionId>\n';
+            kml += '            <wpml:actionActuatorFunc>gimbalRotate</wpml:actionActuatorFunc>\n';
+            kml += '            <wpml:actionActuatorFuncParam>\n';
+            kml += '              <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+            kml += '              <wpml:gimbalHeadingYawBase>aircraft</wpml:gimbalHeadingYawBase>\n';
+            kml += '              <wpml:gimbalRotateMode>absoluteAngle</wpml:gimbalRotateMode>\n';
+            kml += '              <wpml:gimbalPitchRotateEnable>1</wpml:gimbalPitchRotateEnable>\n';
+            kml += '              <wpml:gimbalPitchRotateAngle>-90</wpml:gimbalPitchRotateAngle>\n';
+            kml += '              <wpml:gimbalRollRotateEnable>0</wpml:gimbalRollRotateEnable>\n';
+            kml += '              <wpml:gimbalRollRotateAngle>0</wpml:gimbalRollRotateAngle>\n';
+            kml += '              <wpml:gimbalYawRotateEnable>0</wpml:gimbalYawRotateEnable>\n';
+            kml += '              <wpml:gimbalYawRotateAngle>0</wpml:gimbalYawRotateAngle>\n';
+            kml += '              <wpml:gimbalRotateTimeEnable>0</wpml:gimbalRotateTimeEnable>\n';
+            kml += '              <wpml:gimbalRotateTime>0</wpml:gimbalRotateTime>\n';
+            kml += '            </wpml:actionActuatorFuncParam>\n';
+            kml += '          </wpml:action>\n';
+            kml += '          <wpml:action>\n';
+            kml += '            <wpml:actionId>1</wpml:actionId>\n';
+            kml += '            <wpml:actionActuatorFunc>takePhoto</wpml:actionActuatorFunc>\n';
+            kml += '            <wpml:actionActuatorFuncParam>\n';
+            kml += '              <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+            kml += '              <wpml:fileSuffix>Rainbow</wpml:fileSuffix>\n';
+            kml += '            </wpml:actionActuatorFuncParam>\n';
+            kml += '          </wpml:action>\n';
+            kml += '        </wpml:actionGroup>\n';
+            kml += '      </Placemark>\n';
+            return kml;
+        }
+
+        function generateKML(waypoints, isTemplate, globalSpeed) {
+            let kml = '<?xml version="1.0" encoding="UTF-8"?>\n';
+            kml += '<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:wpml="http://www.dji.com/wpmz/1.0.4">\n';
+            kml += '  <Document>\n';
+            kml += generateMissionConfigKML(globalSpeed);
+            kml += '    <Folder>\n';
+
+            if (isTemplate) {
+                kml += '      <wpml:templateType>waypoint</wpml:templateType>\n';
+                kml += '      <wpml:templateId>0</wpml:templateId>\n';
+                kml += '      <wpml:waylineCoordinateSysParam>\n';
+                kml += '        <wpml:coordinateMode>WGS84</wpml:coordinateMode>\n';
+                kml += '        <wpml:heightMode>relativeToStartPoint</wpml:heightMode>\n';
+                kml += '      </wpml:waylineCoordinateSysParam>\n';
+                kml += '      <wpml:payloadParam>\n';
+                kml += '        <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+                kml += '        <wpml:imageFormat>wide</wpml:imageFormat>\n';
+                kml += '      </wpml:payloadParam>\n';
+                kml += '      <wpml:autoFlightSpeed>' + globalSpeed.toFixed(6) + '</wpml:autoFlightSpeed>\n';
+                kml += '      <wpml:globalWaypointTurnMode>toPointAndStopWithContinuityCurvature</wpml:globalWaypointTurnMode>\n';
+                kml += '      <wpml:globalUseStraightLine>0</wpml:globalUseStraightLine>\n';
+                kml += '      <wpml:gimbalPitchMode>usePointSetting</wpml:gimbalPitchMode>\n';
+                if (waypoints && waypoints.length > 0) {
+                    kml += '      <wpml:ellipsoidHeight>' + waypoints[0].alt + '</wpml:ellipsoidHeight>\n';
+                    kml += '      <wpml:height>' + waypoints[0].alt + '</wpml:height>\n';
+                }
+                kml += '      <wpml:globalWaypointHeadingParam>\n';
+                kml += '        <wpml:waypointHeadingMode>followWayline</wpml:waypointHeadingMode>\n';
+                kml += '        <wpml:waypointHeadingPathMode>followBadArc</wpml:waypointHeadingPathMode>\n';
+                kml += '      </wpml:globalWaypointHeadingParam>\n';
+            } else {
+                kml += '      <wpml:templateId>0</wpml:templateId>\n';
+                kml += '      <wpml:waylineId>0</wpml:waylineId>\n';
+                kml += '      <wpml:autoFlightSpeed>' + globalSpeed.toFixed(6) + '</wpml:autoFlightSpeed>\n';
+                kml += '      <wpml:executeHeightMode>relativeToStartPoint</wpml:executeHeightMode>\n';
+                kml += '      <wpml:payloadParam>\n';
+                kml += '        <wpml:payloadPositionIndex>0</wpml:payloadPositionIndex>\n';
+                kml += '        <wpml:imageFormat>wide</wpml:imageFormat>\n';
+                kml += '      </wpml:payloadParam>\n';
+            }
+
+            waypoints.forEach((wp, index) => {
+                if (isTemplate) {
+                    kml += generateTemplatePlacemarkKML(wp, index);
+                } else {
+                    kml += generateWaylinePlacemarkKML(wp, index, globalSpeed);
+                }
+            });
+
+            kml += '    </Folder>\n';
+            kml += '  </Document>\n';
+            kml += '</kml>\n';
+            return kml;
+        }
+        
+        async function exportKMZ() {
+            console.log('开始导出 KMZ...');
+            
+            if (!missionWaypoints) {
+                alert('请先计算航线！');
+                return;
+            }
+            
+            try {
+                const globalSpeed = missionSummary && missionSummary.globalSpeed ? missionSummary.globalSpeed : 9.745184;
+                const templateKML = generateKML(missionWaypoints, true, globalSpeed);
+                const waylinesWPML = generateKML(missionWaypoints, false, globalSpeed);
+                
+                const zip = new JSZip();
+                const folder = zip.folder('wpmz');
+                folder.file('template.kml', templateKML);
+                folder.file('waylines.wpml', waylinesWPML);
+                
+                const content = await zip.generateAsync({ type: 'blob' });
+                saveAs(content, 'mission.kmz');
+                
+                console.log('KMZ 导出成功！');
+            } catch (error) {
+                console.error('KMZ 导出失败:', error);
+                alert('KMZ 导出失败: ' + error.message);
+            }
+        }
+        
+        function clearAll() {
+            console.log('清除全部...');
+            drawnItems.clearLayers();
+            selectedArea = null;
+            clearMissionPreview();
+        }
+        
+        document.addEventListener('DOMContentLoaded', function() {
+            console.log('DOM 加载完成，正在初始化...');
+            initMap();
+        });
+        
+        setTimeout(function() {
+            if (!isMapInitialized) {
+                console.log('尝试备用初始化...');
+                initMap();
+            }
+        }, 1000);
+    </script>
+</body>
+</html>
